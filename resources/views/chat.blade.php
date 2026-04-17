@@ -87,17 +87,21 @@
             padding: 0;
         }
 
-        /* Header */
         .chat-header {
             display: flex;
             align-items: center;
-            gap: 14px;
-            padding: 20px 28px;
+            justify-content: space-between;
+            padding: 16px 28px;
             border-bottom: 1px solid var(--border);
             backdrop-filter: blur(20px);
             background: rgba(15, 15, 23, 0.7);
             flex-shrink: 0;
         }
+
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .header-right { display: flex; align-items: center; gap: 16px; font-size: 0.9rem; }
+        .header-right a, .header-right button { color: var(--text-secondary); text-decoration: none; transition: color 0.2s; background: none; border: none; cursor: pointer; font-family: inherit; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+        .header-right a:hover, .header-right button:hover { color: var(--text-primary); }
 
         .chat-header .logo {
             width: 42px;
@@ -560,12 +564,50 @@
 <body>
     <div class="app-container">
         <!-- Header -->
+        <!-- Header -->
         <div class="chat-header">
-            <div class="logo">G</div>
-            <div class="header-info">
-                <h1>Gemini Chat</h1>
-                <p><span class="status-dot"></span>Online &middot; gemini-2.5-flash-lite</p>
+            <div class="header-left">
+                <div class="logo">G</div>
+                <div class="header-info">
+                    <h1>Gemini Chat</h1>
+                    <p><span class="status-dot"></span>Online &middot; gemini-2.5-flash-lite</p>
+                </div>
             </div>
+            
+            @auth
+            <div class="header-right">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-user-msg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff;">
+                       {{ substr(auth()->user()->name, 0, 1) }}
+                    </div>
+                    {{ explode(' ', auth()->user()->name)[0] }}
+                </div>
+                
+                @if(auth()->user()->is_admin)
+                    <span style="color: var(--border);">|</span>
+                    <a href="{{ route('admin') }}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                        Admin
+                    </a>
+                @endif
+                
+                <span style="color: var(--border);">|</span>
+                <form method="POST" action="{{ route('logout') }}" style="display: inline;">
+                    @csrf
+                    <button type="submit">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                        Log Out
+                    </button>
+                </form>
+            </div>
+            @endauth
+            @guest
+            <div class="header-right">
+                <a href="{{ route('login') }}">Log in</a>
+                <span style="color: var(--border);">|</span>
+                <a href="{{ route('register') }}">Register</a>
+            </div>
+            @endguest
         </div>
 
         <!-- Messages -->
