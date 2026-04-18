@@ -47,33 +47,98 @@
             --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
         }
 
-        html, body {
+        body {
             height: 100%;
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             background: var(--bg-primary);
             color: var(--text-primary);
             overflow: hidden;
+            display: flex; /* Horizontal Layout */
         }
 
-        /* Subtle animated background */
-        body::before {
-            content: '';
-            position: fixed;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: radial-gradient(ellipse at 20% 50%, rgba(124, 92, 252, 0.06) 0%, transparent 50%),
-                        radial-gradient(ellipse at 80% 20%, rgba(99, 102, 241, 0.04) 0%, transparent 50%),
-                        radial-gradient(ellipse at 50% 80%, rgba(168, 85, 247, 0.04) 0%, transparent 50%);
-            animation: bgShift 20s ease-in-out infinite alternate;
-            z-index: 0;
-            pointer-events: none;
+        /* Sidebar Styling */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 10;
+            transition: transform 0.3s ease;
         }
 
-        @keyframes bgShift {
-            0% { transform: translate(0, 0) rotate(0deg); }
-            100% { transform: translate(-2%, 1%) rotate(2deg); }
+        .sidebar-header {
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--border-accent);
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .sidebar-content::-webkit-scrollbar { width: 4px; }
+        .sidebar-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+        .history-item {
+            padding: 12px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            border: 1px solid transparent;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .history-item.active {
+            background: rgba(124, 92, 252, 0.08);
+            border-color: rgba(124, 92, 252, 0.2);
+        }
+
+        .history-item .title {
+            font-size: 0.88rem;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-primary);
+        }
+
+        .history-item .date {
+            font-size: 0.72rem;
+            color: var(--text-muted);
         }
 
         .app-container {
@@ -82,9 +147,20 @@
             display: flex;
             flex-direction: column;
             height: 100vh;
+            flex: 1;
+            max-width: none; /* Occupy remaining space */
+            margin: 0;
+            padding: 0;
+            background: transparent;
+        }
+        
+        .chat-content-container {
             max-width: 860px;
             margin: 0 auto;
-            padding: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
         }
 
         .chat-header {
@@ -562,73 +638,85 @@
     </style>
 </head>
 <body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <button class="new-chat-btn" onclick="startNewChat()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                New Chat
+            </button>
+        </div>
+        <div class="sidebar-content" id="history-list">
+            @foreach($conversations as $conv)
+                <div class="history-item" data-id="{{ $conv->id }}" onclick="loadConversation({{ $conv->id }})">
+                    <span class="title">{{ $conv->title }}</span>
+                    <span class="date">{{ $conv->created_at->diffForHumans() }}</span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+
     <div class="app-container">
-        <!-- Header -->
-        <!-- Header -->
-        <div class="chat-header">
-            <div class="header-left">
-                <div class="logo">G</div>
-                <div class="header-info">
-                    <h1>Gemini Chat</h1>
-                    <p><span class="status-dot"></span>Online &middot; gemini-2.5-flash-lite</p>
-                </div>
-            </div>
-            
-            @auth
-            <div class="header-right">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-user-msg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff;">
-                       {{ substr(auth()->user()->name, 0, 1) }}
+        <div class="chat-content-container">
+            <!-- Header -->
+            <div class="chat-header">
+                <div class="header-left">
+                    <div class="logo">G</div>
+                    <div class="header-info">
+                        <h1>Gemini Chat</h1>
+                        <p><span class="status-dot"></span>Online &middot; gemini-2.5-flash-lite</p>
                     </div>
-                    {{ explode(' ', auth()->user()->name)[0] }}
                 </div>
                 
-                @if(auth()->user()->is_admin)
+                @auth
+                <div class="header-right">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-user-msg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff;">
+                        {{ substr(auth()->user()->name, 0, 1) }}
+                        </div>
+                        {{ explode(' ', auth()->user()->name)[0] }}
+                    </div>
+                    
+                    @if(auth()->user()->is_admin)
+                        <span style="color: var(--border);">|</span>
+                        <a href="{{ route('admin') }}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                            Admin
+                        </a>
+                    @endif
+                    
                     <span style="color: var(--border);">|</span>
-                    <a href="{{ route('admin') }}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                        Admin
-                    </a>
-                @endif
-                
-                <span style="color: var(--border);">|</span>
-                <form method="POST" action="{{ route('logout') }}" style="display: inline;">
-                    @csrf
-                    <button type="submit">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                        Log Out
+                    <form method="POST" action="{{ route('logout') }}" style="display: inline;">
+                        @csrf
+                        <button type="submit">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            Log Out
+                        </button>
+                    </form>
+                </div>
+                @endauth
+            </div>
+
+            <!-- Messages -->
+            <div class="chat-messages" id="chat-box">
+                <div class="welcome-msg" id="welcome">
+                    <div class="emoji">✨</div>
+                    <h2>Hello! I'm Gemini</h2>
+                    <p>Ask me anything — I'll respond with beautifully formatted answers. Try asking about code, roadmaps, explanations, or creative writing.</p>
+                </div>
+            </div>
+
+            <!-- Input -->
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <input type="text" id="message" placeholder="Ask Gemini anything..." autocomplete="off">
+                    <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
                     </button>
-                </form>
-            </div>
-            @endauth
-            @guest
-            <div class="header-right">
-                <a href="{{ route('login') }}">Log in</a>
-                <span style="color: var(--border);">|</span>
-                <a href="{{ route('register') }}">Register</a>
-            </div>
-            @endguest
-        </div>
-
-        <!-- Messages -->
-        <div class="chat-messages" id="chat-box">
-            <div class="welcome-msg" id="welcome">
-                <div class="emoji">✨</div>
-                <h2>Hello! I'm Gemini</h2>
-                <p>Ask me anything — I'll respond with beautifully formatted answers. Try asking about code, roadmaps, explanations, or creative writing.</p>
-            </div>
-        </div>
-
-        <!-- Input -->
-        <div class="chat-input-area">
-            <div class="input-wrapper">
-                <input type="text" id="message" placeholder="Ask Gemini anything..." autocomplete="off">
-                <button class="send-btn" id="send-btn" onclick="sendMessage()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                </button>
+                </div>
             </div>
         </div>
     </div>
@@ -753,6 +841,50 @@
             if (typing) typing.remove();
         }
 
+        let currentConversationId = null;
+
+        function startNewChat() {
+            currentConversationId = null;
+            document.getElementById('chat-box').innerHTML = `
+                <div class="welcome-msg" id="welcome">
+                    <div class="emoji">✨</div>
+                    <h2>Hello! I'm Gemini</h2>
+                    <p>Ask me anything — I'll respond with beautifully formatted answers. Try asking about code, roadmaps, explanations, or creative writing.</p>
+                </div>
+            `;
+            document.querySelectorAll('.history-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('message').focus();
+        }
+
+        async function loadConversation(id) {
+            currentConversationId = id;
+            
+            // UI indicator
+            document.querySelectorAll('.history-item').forEach(el => {
+                el.classList.toggle('active', el.dataset.id == id);
+            });
+
+            document.getElementById('chat-box').innerHTML = '<div style="display:flex; justify-content:center; padding:40px; color:var(--text-muted);">Loading history...</div>';
+
+            try {
+                const res = await fetch(`/chat/${id}`);
+                const data = await res.json();
+                
+                document.getElementById('chat-box').innerHTML = '';
+                if (data.messages.length === 0) {
+                    startNewChat();
+                    return;
+                }
+
+                data.messages.forEach(msg => {
+                    addMessage(msg.content, msg.role);
+                });
+            } catch (err) {
+                console.error(err);
+                document.getElementById('chat-box').innerHTML = '<div style="padding:20px; color:var(--error);">Failed to load history.</div>';
+            }
+        }
+
         async function sendMessage() {
             const input = document.getElementById('message');
             const sendBtn = document.getElementById('send-btn');
@@ -771,19 +903,44 @@
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                     },
-                    body: JSON.stringify({ message: text })
+                    body: JSON.stringify({ 
+                        message: text,
+                        conversation_id: currentConversationId
+                    })
                 });
 
                 const data = await res.json();
                 hideTyping();
-                addMessage(data.reply, 'Gemini');
+                
+                if (data.reply) {
+                    addMessage(data.reply, 'model');
+                    
+                    // If it was a new conversation, update UI
+                    if (!currentConversationId && data.conversation_id) {
+                        currentConversationId = data.conversation_id;
+                        updateSidebar(data.conversation_id, data.conversation_title);
+                    }
+                }
             } catch (err) {
                 hideTyping();
-                addMessage('Something went wrong. Please try again.', 'Gemini');
+                addMessage('Something went wrong. Please try again.', 'model');
             } finally {
                 sendBtn.disabled = false;
                 input.focus();
             }
+        }
+
+        function updateSidebar(id, title) {
+            const list = document.getElementById('history-list');
+            const item = document.createElement('div');
+            item.className = 'history-item active';
+            item.dataset.id = id;
+            item.onclick = () => loadConversation(id);
+            item.innerHTML = `
+                <span class="title">${title}</span>
+                <span class="date">Just now</span>
+            `;
+            list.prepend(item);
         }
 
         // Send on Enter key

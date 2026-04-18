@@ -9,6 +9,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/chat', [\App\Http\Controllers\GeminiChatController::class, 'index'])->name('chat');
+    Route::get('/chat/{conversation}', [\App\Http\Controllers\GeminiChatController::class, 'show'])->name('chat.show');
     Route::post('/chat/gemini', [\App\Http\Controllers\GeminiChatController::class, 'chat']);
     Route::get('/dashboard', function() { return redirect('/chat'); })->name('dashboard');
 
